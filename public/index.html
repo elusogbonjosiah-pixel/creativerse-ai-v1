@@ -13,10 +13,12 @@
   <textarea id="p" aria-label="Your request" placeholder="Make a poster for a school tech fair"></textarea>
   <button id="b">Create</button>
   <button onclick="if(f.srcdoc){const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob([f.srcdoc],{type:'text/html'}));a.download='creativerse.html';a.click()}">Download</button>
+  <button onclick="if(past.length) f.srcdoc = past.pop()">Undo</button>
   <p id="s" role="status"></p>
 </section>
 <iframe id="f" sandbox title="Preview"></iframe>
 <script>
+const past = [];
 b.onclick = async () => {
   if (!p.value.trim()) return s.textContent = "Type what you want first.";
   s.textContent = "Creating...";
@@ -24,7 +26,7 @@ b.onclick = async () => {
     const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt:p.value, current:f.srcdoc})});
     if (!r.ok) throw new Error();
     const d = await r.json();
-    f.srcdoc = d.html;
+    past.push(f.srcdoc); f.srcdoc = d.html;
     s.textContent = "Done. Type a change to edit it, or refresh to start over.";
   } catch { s.textContent = "Could not create it. Check the server and try again."; }
 };

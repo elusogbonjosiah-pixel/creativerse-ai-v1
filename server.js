@@ -6,13 +6,23 @@ app.use(express.static("public"));
 const KEY = process.env.GEMINI_API_KEY;
 const MODEL = "gemini-3.5-flash-lite";
 
+async function callGemini(url, options) {
+  let r;
+  for (const model of new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.6-flash"])) {
+    r = await fetch(url.replace(MODEL, model), options);
+    if (![429, 500, 503].includes(r.status)) break;
+    console.log(model + " unavailable (" + r.status + ")");
+  }
+  return r;
+}
+
 app.post("/api/generate", async (req, res) => {
   const prompt = String(req.body?.prompt ?? "").slice(0, 2000);
   if (!KEY || !prompt.trim()) return res.status(400).json({ error: "Missing key or request" });
   const type = /logo|poster|flyer/i.test(prompt) ? "design" : "website";
   const task = type === "design" ? "a poster or logo" : "a one-page website";
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    const r = await callGemini(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST", signal: AbortSignal.timeout(90000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
       body: JSON.stringify({ generationConfig: { thinkingConfig: { thinkingLevel: "low" } }, contents: [{ parts: [{ text:
