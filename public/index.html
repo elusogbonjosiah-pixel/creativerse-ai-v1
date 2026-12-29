@@ -1,33 +1,108 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creativerse AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  body{margin:0;font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;height:100vh}
-  section{flex:1 1 300px;padding:1rem}
-  textarea{width:100%;height:8rem;box-sizing:border-box}
-  iframe{flex:2 1 400px;border:0;border-left:1px solid #ccc;min-height:60vh}
+  :root{--bg:#0F0E0C;--panel:#1B1915;--line:#3A3426;--gold:#D4AF37;--text:#F5F1E6;--muted:#B5AD9A}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",system-ui,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh}
+  aside{flex:1 1 320px;max-width:100%;padding:24px;background:var(--panel);border-right:1px solid var(--line)}
+  h1{margin:0 0 24px;color:var(--gold);font-size:1.6rem}
+  textarea{width:100%;height:160px;padding:16px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
+  button,.btn{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid var(--gold);background:transparent;color:var(--text);cursor:pointer}
+  #create{background:var(--gold);color:#000}
+  button:disabled{opacity:.5;cursor:wait}
+  :focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  #file{position:absolute;opacity:0;width:1px;height:1px}
+  #file:focus-visible+.btn{outline:2px solid var(--text)}
+  p{color:var(--muted);overflow-wrap:anywhere}
+  main{flex:3 1 420px;padding:24px;display:flex}
+  .stage{position:relative;flex:1;min-height:70vh;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #download{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--bg);color:var(--gold)}
+  #download[hidden]{display:none}
 </style>
-<section>
+<aside>
   <h1>Creativerse AI</h1>
-  <textarea id="p" aria-label="Your request" placeholder="Make a poster for a school tech fair"></textarea>
-  <button id="b">Create</button>
-  <button onclick="if(f.srcdoc){const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob([f.srcdoc],{type:'text/html'}));a.download='creativerse.html';a.click()}">Download</button>
-  <button onclick="if(past.length) f.srcdoc = past.pop()">Undo</button>
-  <p id="s" role="status"></p>
-</section>
-<iframe id="f" sandbox title="Preview"></iframe>
+  <textarea id="prompt" aria-label="Your request" placeholder="Describe a logo, poster or website"></textarea>
+  <div class="row">
+    <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt">
+    <label class="btn" for="file">Upload file</label>
+    <button id="create">Create</button>
+    <button id="undo">Undo</button>
+    <button id="reset">New</button>
+  </div>
+  <p id="attached"></p>
+  <p id="status" role="status"></p>
+</aside>
+<main>
+  <div class="stage">
+    <iframe id="preview" sandbox title="Preview"></iframe>
+    <button id="download" aria-label="Download design" title="Download" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>
+    </button>
+  </div>
+</main>
 <script>
+const $ = id => document.getElementById(id);
 const past = [];
-b.onclick = async () => {
-  if (!p.value.trim()) return s.textContent = "Type what you want first.";
-  s.textContent = "Creating...";
+let current = "";
+
+function show(html) {
+  current = html;
+  $("preview").srcdoc = html;
+  $("download").hidden = !html;
+}
+function clearFile() { $("file").value = ""; $("attached").textContent = ""; }
+const readFile = f => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok({ type: f.type, data: r.result.split(",")[1] });
+  r.onerror = fail;
+  r.readAsDataURL(f);
+});
+
+$("file").onchange = () => {
+  const f = $("file").files[0];
+  if (f && f.size > 4 * 1024 * 1024) { clearFile(); $("status").textContent = "Choose a file under 4 MB."; return; }
+  $("attached").textContent = f ? "Attached: " + f.name : "";
+};
+
+$("create").onclick = async () => {
+  const prompt = $("prompt").value.trim();
+  if (!prompt) return $("status").textContent = "Type what you want first.";
+  const buttons = ["create", "undo", "reset"].map($);
+  buttons.forEach(b => b.disabled = true);
+  $("status").textContent = "Creating...";
   try {
-    const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt:p.value, current:f.srcdoc})});
-    if (!r.ok) throw new Error();
+    const f = $("file").files[0];
+    const r = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, current, file: f ? await readFile(f) : null })
+    });
     const d = await r.json();
-    past.push(f.srcdoc); f.srcdoc = d.html;
-    s.textContent = "Done. Type a change to edit it, or refresh to start over.";
-  } catch { s.textContent = "Could not create it. Check the server and try again."; }
+    if (!r.ok) throw new Error(d.error);
+    past.push(current);
+    show(d.html);
+    clearFile();
+    $("prompt").value = "";
+    $("status").textContent = "Done. Type a change to edit it.";
+  } catch (e) {
+    $("status").textContent = e.message || "Could not create it. Try again.";
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+};
+$("undo").onclick = () => { if (past.length) show(past.pop()); };
+$("reset").onclick = () => { past.length = 0; show(""); clearFile(); $("prompt").value = ""; $("status").textContent = ""; };
+$("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = window.URL.createObjectURL(new Blob([current], { type: "text/html" }));
+  a.download = "creativerse.html";
+  a.click();
 };
 </script>
+</html>
