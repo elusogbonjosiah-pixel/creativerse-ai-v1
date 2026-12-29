@@ -21,11 +21,11 @@ b.onclick = async () => {
   if (!p.value.trim()) return s.textContent = "Type what you want first.";
   s.textContent = "Creating...";
   try {
-    const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt:p.value})});
+    const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt:p.value, current:f.srcdoc})});
     if (!r.ok) throw new Error();
     const d = await r.json();
     f.srcdoc = d.html;
-    s.textContent = "Created a " + d.type + ".";
+    s.textContent = "Done. Type a change to edit it, or refresh to start over.";
   } catch { s.textContent = "Could not create it. Check the server and try again."; }
 };
 </script>

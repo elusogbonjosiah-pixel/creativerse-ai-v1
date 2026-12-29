@@ -1,6 +1,6 @@
 import express from "express";
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(express.static("public"));
 
 const KEY = process.env.GEMINI_API_KEY;
@@ -16,7 +16,7 @@ app.post("/api/generate", async (req, res) => {
       method: "POST", signal: AbortSignal.timeout(90000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
       body: JSON.stringify({ generationConfig: { thinkingConfig: { thinkingLevel: "low" } }, contents: [{ parts: [{ text:
-        `Create ${task} as one self-contained HTML file with inline CSS. Return only the HTML.\nRequest: ${prompt}` }] }] })
+        `Create ${req.body.current ? "an updated version of the existing page" : task} as one self-contained HTML file with inline CSS. Return only the HTML.\nRequest: ${prompt}${req.body.current ? "\nEdit this HTML and keep everything else the same:\n" + req.body.current : ""}` }] }] })
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error?.message ?? r.status);
