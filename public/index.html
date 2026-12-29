@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creativerse AI</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;height:100vh}
+  section{flex:1 1 300px;padding:1rem}
+  textarea{width:100%;height:8rem;box-sizing:border-box}
+  iframe{flex:2 1 400px;border:0;border-left:1px solid #ccc;min-height:60vh}
+</style>
+<section>
+  <h1>Creativerse AI</h1>
+  <textarea id="p" aria-label="Your request" placeholder="Make a poster for a school tech fair"></textarea>
+  <button id="b">Create</button>
+  <button onclick="if(f.srcdoc){const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob([f.srcdoc],{type:'text/html'}));a.download='creativerse.html';a.click()}">Download</button>
+  <p id="s" role="status"></p>
+</section>
+<iframe id="f" sandbox title="Preview"></iframe>
+<script>
+b.onclick = async () => {
+  if (!p.value.trim()) return s.textContent = "Type what you want first.";
+  s.textContent = "Creating...";
+  try {
+    const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt:p.value})});
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    f.srcdoc = d.html;
+    s.textContent = "Created a " + d.type + ".";
+  } catch { s.textContent = "Could not create it. Check the server and try again."; }
+};
+</script>
